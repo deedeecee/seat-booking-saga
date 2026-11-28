@@ -1,6 +1,6 @@
 # Seat Booking Saga
 
-A seat-reservation system built around a choreographed saga across three independent Spring Boot services, coordinated entirely through Kafka — no distributed transaction, no service calling another synchronously. Built to prove, not just implement: every correctness property below has a Testcontainers test, a live manual run, or a load/chaos test behind it.
+A seat-reservation system built around a orchestrated saga across three independent Spring Boot services, coordinated entirely through Kafka — no distributed transaction, no service calling another synchronously. Built to prove, not just implement: every correctness property below has a Testcontainers test, a live manual run, or a load/chaos test behind it.
 
 ## Architecture
 
@@ -64,6 +64,7 @@ bash scripts/demo.sh
 
 `demo.sh` seeds a show and runs all six core scenarios — happy path, duplicate request, seat conflict, payment declined, hold expiry, and late payment — end to end against the live stack, printing pass/fail for each.
 
+For load and chaos runs, start the stack with `docker compose -f docker-compose.yml -f docker-compose.load.yml up -d`.
 ## Key design decisions
 
 **Transactional outbox over publish-then-commit.** Publishing to Kafka and committing the business change can't be one atomic operation across two different systems. Writing the outbound message to a table in the *same* database transaction as the change it announces, then relaying it to Kafka on a separate poll loop, means the message can never be lost even if the process crashes between commit and publish — at the cost of at-least-once delivery, which the inbox table on the receiving side turns back into exactly-once effects.
@@ -106,8 +107,8 @@ The inventory-service kill produced a visible latency spike (p95 response time b
 
 ## What would break at 10×
 
-- **Postgres row-level locking on the hottest seats becomes the dominant ceiling**, not Kafka throughput — demonstrated directly in the concurrency experiment above. At 10× today's load, a handful of extremely popular seats (a front row, a VIP booth) would concentrate far more contention per row than this test's evenly-distributed ten-attempts-per-seat pattern ever created.
-- **Booking-id partition keying, while necessary for correctness, creates a hot-partition risk.** One pathologically popular event concentrates all of *its* traffic onto whichever partitions its bookings happen to hash to — adding more partitions doesn't rebalance load already concentrated behind a small number of keys.
+- **Postgres row-level locking on the hottest seats becomes the dominant ceiling**, not Kafka throughput — consistent with the concurrency experiment above (not yet isolated from booking and payment's single-threaded listeners). At 10× today's load, a handful of extremely popular seats (a front row, a VIP booth) would concentrate far more contention per row than this test's evenly-distributed ten-attempts-per-seat pattern ever created.
+- **Hot spots are seat rows and consumer parallelism, not partitions.** Messages are keyed by booking id, so bookings for one popular show spread evenly across partitions. The ceiling is the three-partition consumer limit (raising partitions remaps keys, so do it while drained) and the single-threaded booking and payment listeners.
 - **One Postgres instance hosting all three logical databases is a single point of contention**, let alone failure — at 10×, the three services' combined connection and I/O load would compete for the same underlying resource. Separate instances per service, or at least per-service read replicas for the consistency checker's own queries, would be the first real infrastructure change.
 
 ## Project structure
