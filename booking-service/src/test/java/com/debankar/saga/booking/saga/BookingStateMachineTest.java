@@ -48,6 +48,8 @@ class BookingStateMachineTest {
                 Arguments.of(BookingState.CANCELLED, SagaEvent.PAYMENT_AUTHORIZED,
                         BookingState.CANCELLED, List.of(SagaCommand.VOID_PAYMENT)),
                 Arguments.of(BookingState.CANCELLED, SagaEvent.SEATS_HELD,
+                        BookingState.CANCELLED, List.of(SagaCommand.RELEASE_SEATS)),
+                Arguments.of(BookingState.CANCELLED, SagaEvent.SEATS_CONFIRMED,
                         BookingState.CANCELLED, List.of(SagaCommand.RELEASE_SEATS))
         );
     }

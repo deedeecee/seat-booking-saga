@@ -126,8 +126,10 @@ public class SeatHoldService {
     }
 
     /**
-     * Releases whichever requested seats are still held by {@code
-     * bookingId}, best-effort. Unlike {@code confirmSeats}, this never
+     * Releases whichever requested seats are held or already booked by bookingId.
+     * Booked seats are included because a booking can be cancelled after inventory
+     * confirmed its seats (the compensation path); the booking_id match means
+     * another booking's seats are never touched. Unlike {@code confirmSeats}, this never
      * rejects: a seat that's already available — because it was released
      * by an earlier, redelivered copy of this same command, or reclaimed
      * by the sweeper — is simply skipped, not treated as an error. That
@@ -142,7 +144,7 @@ public class SeatHoldService {
                 int rows = jdbcTemplate.update(
                         """
                         UPDATE seat SET status = 'AVAILABLE', booking_id = NULL, hold_expires_at = NULL
-                        WHERE show_id = ? AND seat_label = ? AND booking_id = ? AND status = 'HELD'
+                        WHERE show_id = ? AND seat_label = ? AND booking_id = ? AND status IN ('HELD', 'BOOKED')
                         """,
                         showId, label, bookingId
                 );

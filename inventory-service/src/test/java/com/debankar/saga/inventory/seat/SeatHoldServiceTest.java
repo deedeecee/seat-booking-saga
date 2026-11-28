@@ -259,4 +259,33 @@ class SeatHoldServiceTest {
         assertThat(first.releasedSeatLabels()).containsExactly("A1");
         assertThat(second.releasedSeatLabels()).isEmpty();
     }
+
+    @Test
+    void releasingAlsoFreesSeatsAlreadyConfirmedForThatBooking() {
+        UUID showId = seedShowWithSeats(List.of("A1", "A2"));
+        newService().holdSeats(showId, "booking-1", List.of("A1", "A2"));
+        newService().confirmSeats(showId, "booking-1", List.of("A1", "A2"));
+
+        ReleaseResult result = newService().releaseSeats(showId, "booking-1", List.of("A1", "A2"));
+
+        assertThat(result.releasedSeatLabels()).containsExactlyInAnyOrder("A1", "A2");
+        assertThat(new SeatDao(jdbcTemplate).findByShow(showId)).allSatisfy(seat -> {
+            assertThat(seat.status()).isEqualTo(SeatStatus.AVAILABLE);
+            assertThat(seat.bookingId()).isNull();
+        });
+    }
+
+    @Test
+    void releasingNeverTouchesSeatsOwnedByADifferentBooking() {
+        UUID showId = seedShowWithSeats(List.of("A1"));
+        newService().holdSeats(showId, "booking-1", List.of("A1"));
+        newService().confirmSeats(showId, "booking-1", List.of("A1"));
+
+        ReleaseResult result = newService().releaseSeats(showId, "booking-2", List.of("A1"));
+
+        assertThat(result.releasedSeatLabels()).isEmpty();
+        Seat a1 = new SeatDao(jdbcTemplate).findByShow(showId).get(0);
+        assertThat(a1.status()).isEqualTo(SeatStatus.BOOKED);
+        assertThat(a1.bookingId()).isEqualTo("booking-1");
+    }
 }

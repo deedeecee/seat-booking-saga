@@ -19,8 +19,8 @@ import java.util.List;
  * inbox check as "new," but still can't move the state machine anywhere
  * it hasn't already been told to go.
  *
- * <p>The {@code CANCELLED} case explicitly handles two different late
- * arrivals, not one: a {@code PaymentAuthorized} reaching an
+ * <p>The {@code CANCELLED} case explicitly handles three different late
+ * arrivals: a {@code PaymentAuthorized} reaching an
  * already-cancelled booking voids the money; a {@code SeatsHeld} doing
  * the same releases the seat. Both are genuinely possible — a command
  * sent before cancellation can always be fulfilled by its receiving
@@ -28,7 +28,9 @@ import java.util.List;
  * inventory or payment from succeeding at a request that's since become
  * moot. Without the second case, a late hold would sit unreleased
  * forever, since nothing else in the saga ever revisits an already-held
- * seat belonging to a finished booking.
+ * seat belonging to a finished booking. A late SeatsConfirmed means
+ * inventory confirmed the seats before the timeout reaper cancelled
+ * the booking, so the seats must be released.
  */
 public final class BookingStateMachine {
 
@@ -62,7 +64,7 @@ public final class BookingStateMachine {
             };
             case CANCELLED -> switch (event) {
                 case PAYMENT_AUTHORIZED -> new Transition(BookingState.CANCELLED, List.of(SagaCommand.VOID_PAYMENT));
-                case SEATS_HELD -> new Transition(BookingState.CANCELLED, List.of(SagaCommand.RELEASE_SEATS));
+                case SEATS_HELD, SEATS_CONFIRMED -> new Transition(BookingState.CANCELLED, List.of(SagaCommand.RELEASE_SEATS));
                 default -> Transition.noOp(currentState);
             };
             case CONFIRMED, REJECTED -> Transition.noOp(currentState);
