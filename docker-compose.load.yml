@@ -1,0 +1,12 @@
+# Load and chaos overrides. Use:
+#   docker compose -f docker-compose.yml -f docker-compose.load.yml up -d
+# A 5,000-request burst takes minutes to drain, so these must stay well above
+# that. The checker threshold must exceed the saga timeout.
+services:
+  booking-service:
+    environment:
+      BOOKING_SAGA_TIMEOUT_SECONDS: "900"
+      CONSISTENCY_MAX_NON_FINAL_AGE_SECONDS: "1800"
+  inventory-service:
+    environment:
+      INVENTORY_HOLD_DURATION_SECONDS: "900"

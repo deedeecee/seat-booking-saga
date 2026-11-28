@@ -57,12 +57,9 @@ services:
       DB_USER: saga
       DB_PASSWORD: saga
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
-      # 15 minutes: Step 7's 5s was tuned for watching the reaper fire in a
-      # demo. Under real load, inventory's single-threaded consumer can take
-      # minutes to work through a backlog, and this must stay well clear of
-      # that or it reaps bookings before the saga gets a chance to resolve
-      # them naturally.
-      BOOKING_SAGA_TIMEOUT_SECONDS: "900"
+      # Demo default. The reaper is a last resort, so it must be slower than
+      # inventory's hold expiry. Load runs override it in docker-compose.load.yml.
+      BOOKING_SAGA_TIMEOUT_SECONDS: "60"
       INVENTORY_DB_URL: jdbc:postgresql://postgres:5432/inventory_db
       PAYMENT_DB_URL: jdbc:postgresql://postgres:5432/payment_db
     depends_on:
@@ -82,9 +79,8 @@ services:
       DB_USER: saga
       DB_PASSWORD: saga
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
-      # Same reasoning as booking's saga timeout above: a seat held behind
-      # the same backlog could expire before ConfirmSeats ever arrives.
-      INVENTORY_HOLD_DURATION_SECONDS: "900"
+      # Short hold so demo.sh scenario 5 can watch a hold expire in ~20s.
+      INVENTORY_HOLD_DURATION_SECONDS: "15"
     depends_on:
       postgres:
         condition: service_healthy
